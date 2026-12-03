@@ -1,6 +1,6 @@
 "use strict";
 const $=s=>document.querySelector(s),X=XlsxPopulate;
-const PF=["name","nickname","notes","phone","birthday","first_met","first_how","last_known","mutual","school","job","identity","address","interests","likes","dreams","beliefs","facebook","instagram","threads","line","x","social_other"];
+const PF=PFM.map(x=>x[0]);
 const MF=["date","time","place","agenda","conversation","followup","due"];
 const PC=["id",...PF,"eligible","created_at","updated_at"],MC=["id","person_id","name","nickname",...MF,"done","created_at","updated_at"];
 const S={lang:localStorage.getItem("fm-lang")||"zh",people:[],meetings:[],settings:null,file:"",pw:"",dirty:false,last:"",sel:null,q:"",open:false};
@@ -33,37 +33,76 @@ async function openFile(){
   for(;;){pw=prompt(t("pw"));if(pw===null)return;try{d=await load(buf,pw);break}catch(e2){alert(t("bad"))}}}
  setData(d,f.name,pw);
 }
+function download(f){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);setTimeout(()=>alert(t("dl")+"\n"+f.name),300)}
+async function goShare(){const r=S.ready;try{await navigator.share({files:[r.file]})}catch(e){if(e.name==="AbortError")return;download(r.file);alert(t("shareFail"))}Object.assign(S,{dirty:false,last:r.stamp,ready:null});render()}
 async function exportFile(mode){
+ const s0=$("#st");if(s0)s0.textContent="…";
  let pw=S.pw;if(!pw){pw=prompt(t("pw2"));if(!pw||pw.length<8)return;if(prompt(t("pw"))!==pw)return}
  try{const{wb,stamp}=await build(),bytes=await wb.outputAsync({type:"uint8array",password:pw});
   const chk=await load(bytes,pw);if(chk.people.length!==S.people.length||chk.meetings.length!==S.meetings.length)throw Error(t("ver"));
   const name=S.file||`Friend-Management-${stamp.slice(0,10)}.xlsx`,file=new File([bytes],name,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-  if(mode==="share"&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name==="AbortError")return;throw e}}
-  else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);setTimeout(()=>alert(t("dl")+"\n"+name),300)}
+  if(mode==="share"&&navigator.canShare&&navigator.canShare({files:[file]})){Object.assign(S,{pw,file:name,ready:{file,stamp}});render();return}
+  download(file);
   Object.assign(S,{pw,file:name,dirty:false,last:stamp});render();
  }catch(e){alert(e.message)}
 }
-const dirty=()=>{S.dirty=true;status()};
+const dirty=()=>{S.dirty=true;S.ready=null;status()};
 function status(){const e=$("#st");if(e){e.className="st "+(S.dirty?"dirty":"ok");e.textContent=`${S.file||"—"}  ${S.dirty?t("dirty"):t("ok")}  ${t("last")}: ${S.last?S.last.replace("T"," "):t("never")}`}}
-function render(){
- const a=$("#app");$("#about").textContent=t("about");$("#lang").value=S.lang;
+const APP_URL="friendmanagement.github.io",CC=[["+852","HK"],["+853","MO"],["+86","CN"],["+886","TW"],["+81","JP"],["+82","KR"],["+65","SG"],["+60","MY"],["+66","TH"],["+84","VN"],["+63","PH"],["+62","ID"],["+91","IN"],["+44","UK"],["+1","US/CA"],["+61","AU"],["+64","NZ"],["+33","FR"],["+49","DE"],["+34","ES"]];
+const ML=new Set([...PFM.filter(x=>x[1]).map(x=>x[0]),"agenda","conversation","followup"]),today=()=>now().slice(0,10),P=()=>S.people.find(x=>x.id===S.sel),$$=(s,f)=>document.querySelectorAll(s).forEach(f);
+const lastMet=p=>[...S.meetings.filter(m=>m.person_id===p.id&&m.date<=today()).map(m=>m.date),...(p.last_known&&p.last_known<=today()?[p.last_known]:[])].sort().pop()||"";
+const lab=(k,h)=>`<label>${t(k)}</label>${h}`,yn=(n,v)=>`<label class="yn"><input type="radio" name="${n}" value="1"${v?" checked":""}> ${t("yes")}</label> <label class="yn"><input type="radio" name="${n}" value="0"${v?"":" checked"}> ${t("no")}</label>`;
+function fld(o,pre,k){const v=esc(o[k]);
+ if(k==="phone"){const ph=String(o.phone),c=CC.map(x=>x[0]).sort((a,b)=>b.length-a.length).find(x=>ph.startsWith(x+" "))||"";return lab(k,`<div class="row"><select id="${pre}-cc"><option value="">+</option>${CC.map(x=>`<option value="${x[0]}"${x[0]===c?" selected":""}>${x[0]} ${x[1]}</option>`).join("")}</select><input id="${pre}-phone" inputmode="tel" value="${esc(c?ph.slice(c.length).trim():ph)}"></div>`)}
+ const ty=/^(first_met|last_known|date|due)$/.test(k)?"date":k==="time"?"time":"text";
+ return lab(k,ML.has(k)?`<textarea id="${pre}-${k}" rows="${k==="notes"||k==="conversation"?5:3}">${v}</textarea>`:`<input id="${pre}-${k}" type="${ty}" value="${v}"${k==="birthday"?' placeholder="YYYY-MM-DD / MM-DD"':""}>`)}
+const nm=p=>esc(p.name)+(p.nickname?" ("+esc(p.nickname)+")":"");
+function personForm(p){return `<div class="card">${["name","nickname","notes"].map(k=>fld(p,"f",k)).join("")}</div>`+GR.map(([g,ks])=>`<details class="card"><summary>${t(g)} · ${t("optional")}</summary>${ks.map(k=>fld(p,"f",k)).join("")}</details>`).join("")+`<div class="card">${lab("eligible",yn("el",p.eligible!==false))}</div><div class="row"><button class="p" id="sp">${t("saveP")}</button><button id="cx">${t("cancel")}</button></div>`}
+function savePerson(p,isNew){const o={};PF.forEach(k=>{if(k!=="phone")o[k]=$("#f-"+k).value.trim()});const n=$("#f-phone").value.replace(/[\s().-]/g,""),cc=$("#f-cc").value;o.phone=n?(cc&&!n.startsWith("+")?cc+" "+n:n):"";
+ if(!o.name)return alert(t("name"));if(o.phone&&!/^(\+\d{1,3} )?\+?\d{6,15}$/.test(o.phone))return alert(t("phone"));
+ for(const k of["first_met","last_known"])if(o[k]&&!/^\d{4}-\d{2}-\d{2}$/.test(o[k]))return alert(t(k));
+ if(o.birthday&&!/^(\d{4}-)?\d{2}-\d{2}$/.test(o.birthday))return alert(t("birthday"));
+ o.eligible=document.querySelector("input[name=el]:checked").value==="1";Object.assign(p,o,{updated_at:now()});if(isNew)S.people.push(p);S.sel=p.id;S.view="home";dirty();render()}
+const book=p=>`<div class="card"><b>${nm(p)}</b><div class="m">${t("last_met")}: ${lastMet(p)||t("unknown")}\n${esc(p.notes)}</div></div>`+GR.map(([g,ks])=>{const r=ks.filter(k=>p[k]);return r.length?`<div class="card"><b>${t(g)}</b>${r.map(k=>`<div class="m"><b>${t(k)}</b>\n${esc(p[k])}</div>`).join("")}</div>`:""}).join("");
+const mCard=m=>{const p=S.people.find(x=>x.id===m.person_id);return `<div class="card"><b data-p="${esc(p.id)}">${nm(p)} | ${esc(m.date)} ${esc(m.time)}</b><div class="m">${["place","agenda","conversation","followup"].filter(k=>m[k]).map(k=>t(k)+": "+esc(m[k])).join("\n")}${m.due?"\n"+t("due")+": "+esc(m.due)+(m.done?" ✓":""):""}</div><div class="row"><button data-e="${esc(m.id)}">${t("editS")}</button><button class="d" data-d="${esc(m.id)}">${t("del")}</button></div></div>`};
+function render(){const a=$("#app");$("#about").textContent=t("about");$("#lang").value=S.lang;
  if(!S.open){a.innerHTML=`<div class="card"><button class="p" id="o">${t("open")}</button> <button id="n">${t("new")}</button></div>`;$("#o").onclick=openFile;$("#n").onclick=()=>setData(mk(),"","");return}
- const p=S.people.find(x=>x.id===S.sel),q=S.q.toLowerCase(),list=S.people.filter(x=>!q||`${x.name} ${x.nickname} ${x.phone} ${x.notes}`.toLowerCase().includes(q)).sort((x,y)=>String(x.name).localeCompare(String(y.name)));
- const ms=S.meetings.filter(m=>m.person_id===S.sel).sort((x,y)=>String(y.date).localeCompare(String(x.date)));
- a.innerHTML=`<div id="st"></div><div class="row"><button class="p" id="x">${t("saveD")}</button><button id="xs">${t("share")}</button></div>
- <input id="q" placeholder="${t("search")}" value="${esc(S.q)}"><div class="card">${list.map(x=>`<div><button data-p="${esc(x.id)}" style="${x.id===S.sel?"background:#4D873B;color:#fff":""}">${esc(x.name)}${x.nickname?" ("+esc(x.nickname)+")":""}</button></div>`).join("")||"—"}<p><button id="ap">${t("add")}</button></p></div>
- ${p?`<div class="card"><input id="f-name" placeholder="${t("name")}" value="${esc(p.name)}"><input id="f-nickname" placeholder="${t("nick")}" value="${esc(p.nickname)}"><input id="f-phone" placeholder="${t("phone")}" value="${esc(p.phone)}"><input id="f-birthday" placeholder="${t("bday")} (YYYY-MM-DD / MM-DD)" value="${esc(p.birthday)}"><textarea id="f-notes" rows="4" placeholder="${t("notes")}">${esc(p.notes)}</textarea>
- <div class="row"><button class="p" id="sp">${t("saveP")}</button><button class="d" id="dp">${t("del")}</button></div></div>
- <div class="card"><b>${t("meet")}</b><input id="m-date" type="date"><textarea id="m-conversation" rows="3" placeholder="${t("talk")}"></textarea><input id="m-followup" placeholder="${t("fu")}"><input id="m-due" type="date" title="${t("due")}"><button id="am">${t("addm")}</button></div>
- ${ms.map(m=>`<div class="card"><b>${esc(p.name)}${p.nickname?" ("+esc(p.nickname)+")":""} | ${esc(m.date)}</b><div class="m">${esc(m.conversation)}${m.followup?"\n→ "+esc(m.followup)+" "+esc(m.due):""}</div><button class="d" data-d="${esc(m.id)}">${t("del")}</button></div>`).join("")}`:""}`;
- status();$("#x").onclick=()=>exportFile("save");$("#xs").onclick=()=>exportFile("share");$("#q").oninput=e=>{S.q=e.target.value;const c=e.target.selectionStart;render();$("#q").focus();$("#q").setSelectionRange(c,c)};
- a.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{S.sel=b.dataset.p;render()});
- $("#ap").onclick=()=>{const n=prompt(t("name"));if(!n)return;const o=Object.fromEntries(PC.map(k=>[k,""]));Object.assign(o,{id:id(),name:n.trim(),eligible:true,created_at:now(),updated_at:now()});S.people.push(o);S.sel=o.id;dirty();render()};
- if(p){$("#sp").onclick=()=>{const n=$("#f-name").value.trim();if(!n)return;["name","nickname","phone","birthday","notes"].forEach(k=>p[k]=$("#f-"+k).value.trim());p.updated_at=now();dirty();render()};
-  $("#dp").onclick=()=>{if(confirm(t("del")+"?")){S.people=S.people.filter(x=>x!==p);S.meetings=S.meetings.filter(m=>m.person_id!==p.id);S.sel=null;dirty();render()}};
-  $("#am").onclick=()=>{const d=$("#m-date").value;if(!d)return;const o=Object.fromEntries(MC.map(k=>[k,""]));Object.assign(o,{id:id(),person_id:p.id,date:d,conversation:$("#m-conversation").value.trim(),followup:$("#m-followup").value.trim(),due:$("#m-due").value,done:false,created_at:now(),updated_at:now()});S.meetings.push(o);dirty();render()};
-  a.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{S.meetings=S.meetings.filter(m=>m.id!==b.dataset.d);dirty();render()})}
-}
+ const p=P();
+ if(S.view==="edit"){const o=S.editP||p;a.innerHTML=personForm(o);$("#sp").onclick=()=>savePerson(o,!p);$("#cx").onclick=()=>{S.view="home";render()};return}
+ if(S.view==="meet"){const m=S.editM;a.innerHTML=`<div class="card"><b>${nm(p)}</b>${MF.map(k=>fld(m,"m",k)).join("")}${lab("done",yn("dn",m.done))}</div><div class="row"><button class="p" id="ms">${t("saveP")}</button><button id="cx">${t("cancel")}</button></div>`;
+  $("#cx").onclick=()=>{S.view="home";render()};$("#ms").onclick=()=>{const o={};MF.forEach(k=>o[k]=$("#m-"+k).value.trim());if(!o.date)return alert(t("date"));o.done=document.querySelector("input[name=dn]:checked").value==="1";Object.assign(m,o,{updated_at:now()});if(!S.meetings.includes(m))S.meetings.push(m);S.view="home";dirty();render()};return}
+ if(S.view==="card")return cardView();
+ const q=S.q.trim().toLowerCase(),has=(o,ks)=>ks.some(k=>String(o[k]??"").toLowerCase().includes(q)),pp=id=>S.people.find(x=>x.id===id)||{};
+ const mm=(q?S.meetings.filter(m=>has(m,MF)||has(pp(m.person_id),["name","nickname"])):S.meetings.filter(m=>m.person_id===S.sel)).sort((x,y)=>String(y.date+y.time).localeCompare(x.date+x.time));
+ const ids=new Set(mm.map(m=>m.person_id)),list=S.people.filter(x=>!q||has(x,PF)||ids.has(x.id)).sort((x,y)=>String(x.name).localeCompare(y.name));
+ a.innerHTML=`<div id="st"></div><div class="row"><button class="p" id="x">${t("saveD")}</button><button id="xs">${t("share")}</button></div>${S.ready?`<button class="p" id="go">${t("go")}: ${esc(S.ready.file.name)}</button>`:""}<div class="row"><button id="cd">${t("share_card")}</button></div>
+ <input id="q" placeholder="${t("searchAll")}" value="${esc(S.q)}"><div class="card">${list.map(x=>`<div><button data-p="${esc(x.id)}" style="${x.id===S.sel?"background:#4D873B;color:#fff":""}">${nm(x)}</button></div>`).join("")||"—"}<p><button id="ap">${t("add")}</button></p></div>
+ ${p&&!q?book(p)+`<div class="row"><button id="ep">${t("editB")}</button><button id="am">${t("add_meeting")}</button><button class="d" id="dp">${t("delF")}</button></div>`:""}${mm.map(mCard).join("")}`;
+ status();$("#x").onclick=()=>exportFile("save");$("#xs").onclick=()=>exportFile("share");if($("#go"))$("#go").onclick=goShare;$("#cd").onclick=()=>{S.view="card";S.card=S.card||{t:t("cardTitle0"),b:"",d:today(),s:"",bg:"#F2FAEF",fg:"#243326"};render()};
+ $("#q").oninput=e=>{S.q=e.target.value;const c=e.target.selectionStart;render();$("#q").focus();$("#q").setSelectionRange(c,c)};
+ $$("[data-p]",b=>b.onclick=()=>{S.sel=b.dataset.p;S.q="";render()});
+ $("#ap").onclick=()=>{S.sel=null;S.editP=Object.fromEntries(PFM.map(x=>[x[0],""]));Object.assign(S.editP,{id:id(),eligible:true,created_at:now(),updated_at:now()});S.view="edit";render()};
+ if(p&&!q){$("#ep").onclick=()=>{S.editP=null;S.view="edit";render()};$("#am").onclick=()=>{S.editM=Object.fromEntries(MC.map(k=>[k,""]));Object.assign(S.editM,{id:id(),person_id:p.id,date:today(),done:false,created_at:now(),updated_at:now()});S.view="meet";render()};
+  $("#dp").onclick=()=>{if(confirm(t("delF")+"?")){S.people=S.people.filter(x=>x!==p);S.meetings=S.meetings.filter(m=>m.person_id!==p.id);S.sel=null;dirty();render()}}}
+ $$("[data-e]",b=>b.onclick=()=>{S.editM=S.meetings.find(m=>m.id===b.dataset.e);S.sel=S.editM.person_id;S.view="meet";render()});
+ $$("[data-d]",b=>b.onclick=()=>{if(confirm(t("del")+"?")){S.meetings=S.meetings.filter(m=>m.id!==b.dataset.d);dirty();render()}})}
+function cardView(){const c=S.card,PR={bg:["#F2FAEF","#FFF7D6","#FDE7EC","#E5F0FF","#FFFFFF","#243326"],fg:["#243326","#4D873B","#C74646","#1F3A8A","#000000","#FFFFFF"]};
+ $("#app").innerHTML=`<div class="card"><div class="m">${esc(t("cardHelp"))}</div>${lab("titleC",`<input id="c-t" value="${esc(c.t)}">`)}${lab("cardText",`<textarea id="c-b" rows="5">${esc(c.b)}</textarea>`)}${lab("card_date",`<input id="c-d" type="date" value="${c.d}">`)}${lab("sig",`<input id="c-s" value="${esc(c.s)}">`)}
+ ${["bg","fg"].map(k=>lab(k==="bg"?"bg_color":"text_color",`<div class="row">${PR[k].map(v=>`<button data-c="${k}|${v}" style="background:${v};min-height:40px"></button>`).join("")}<input type="color" id="c-${k}" value="${c[k]}"></div>`)).join("")}
+ <canvas id="cv" width="1080" height="1080" style="width:100%;border:1px solid #cdd;border-radius:10px;margin-top:10px"></canvas><div id="ch" class="m"></div><div class="row"><button class="p" id="cs">${t("saveD")}</button><button id="csh">${t("share")}</button><button id="cb">${t("cancel")}</button></div></div>`;
+ $$("#app input,#app textarea",e=>e.oninput=draw);$$("[data-c]",b=>b.onclick=()=>{const[k,v]=b.dataset.c.split("|");$("#c-"+k).value=v;draw()});
+ $("#cb").onclick=()=>{S.view="home";render()};$("#cs").onclick=()=>S.cf&&download(S.cf);$("#csh").onclick=async()=>{if(!S.cf)return;try{await navigator.share({files:[S.cf]})}catch(e){if(e.name!=="AbortError"){download(S.cf);alert(t("shareFail"))}}};draw()}
+function draw(){const c=S.card;["t","b","d","s"].forEach(k=>c[k]=$("#c-"+k).value);c.bg=$("#c-bg").value;c.fg=$("#c-fg").value;S.cf=null;
+ const cv=$("#cv"),x=cv.getContext("2d"),Z=1080,M=115,W=850,msg=s=>{$("#ch").textContent=s};x.fillStyle=c.bg;x.fillRect(0,0,Z,Z);
+ const lum=h=>{const v=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(u=>u<=.03928?u/12.92:((u+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]},[hi,lo]=[lum(c.bg),lum(c.fg)].sort((a,b)=>b-a);
+ if((hi+.05)/(lo+.05)<3)return msg(t("contrast"));
+ const F=n=>`${n}px system-ui,"Noto Sans",sans-serif`,seg=(s,g)=>typeof Intl.Segmenter==="function"?[...new Intl.Segmenter(undefined,{granularity:g}).segment(s)].map(z=>z.segment):[...s];
+ const wrap=(s,f)=>{x.font=f;const out=[];for(const para of s.split("\n")){let ln="";for(const w of seg(para,"word")){if(ln&&x.measureText(ln+w).width>W){out.push(ln.trimEnd());ln=w.trimStart()}else ln+=w;while(x.measureText(ln).width>W&&ln.length>1){const g=seg(ln,"grapheme");let k=g.length-1;while(k>1&&x.measureText(g.slice(0,k).join("")).width>W)k--;out.push(g.slice(0,k).join(""));ln=g.slice(k).join("")}}out.push(ln.trimEnd())}return out};
+ const hd=c.t.trim()?wrap(c.t.trim(),"bold "+F(52)):[],bd=wrap(c.b.trim(),F(40));if(!c.b.trim()||hd.length>3)return msg(c.b.trim()?t("tooLong"):"");
+ x.strokeStyle=c.fg;x.lineWidth=3;x.beginPath();x.roundRect?x.roundRect(55,55,Z-110,Z-110,42):x.rect(55,55,Z-110,Z-110);x.stroke();x.fillStyle=c.fg;let y=150;
+ x.font="bold "+F(52);hd.forEach(l=>{x.fillText(l,M,y);y+=68});if(c.d){x.font=F(28);x.fillText(c.d,M,y+4);y+=50}y+=25;if(y+bd.length*58>Z-235)return msg(t("tooLong"));
+ x.font=F(40);bd.forEach(l=>{x.fillText(l,M,y);y+=58});x.font=F(28);["Friend Management",APP_URL].forEach((s,i)=>x.fillText(s,Z-M-x.measureText(s).width,Z-187+i*42));if(c.s)x.fillText(c.s,M,Z-145);
+ msg("");cv.toBlob(b=>{S.cf=b&&new File([b],`friend-card-${today()}.png`,{type:"image/png"})},"image/png")}
 $("#about").onclick=()=>alert(t("aboutT"));$("#lang").innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");$("#lang").onchange=e=>{S.lang=e.target.value;localStorage.setItem("fm-lang",S.lang);render()};
 addEventListener("beforeunload",e=>{if(S.dirty){e.preventDefault();e.returnValue=""}});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");render();

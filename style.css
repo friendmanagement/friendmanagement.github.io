@@ -6,3 +6,4 @@ button{background:var(--l);border-color:var(--l);cursor:pointer}button.p{backgro
 input,textarea{width:100%;margin:4px 0}.card{background:#fffef8;border:1px solid #cdd;border-radius:10px;padding:12px;margin:10px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.st{padding:8px 0;font-weight:600}.dirty{color:#c74646}.ok{color:var(--g)}.m{color:#62745D;font-size:14px;white-space:pre-wrap}
 select{font:inherit;padding:10px;border-radius:8px;border:1px solid #cdd;background:#DCEFD2}
+label{display:block;margin-top:8px;font-weight:600}.yn{font-weight:400;display:inline-block;margin-right:12px}.yn input{width:auto}details summary{cursor:pointer;font-weight:600}.row>select{flex:0 0 38%}
