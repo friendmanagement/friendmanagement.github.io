@@ -8,3 +8,4 @@ input,textarea{width:100%;margin:4px 0}.card{background:#fffef8;border:1px solid
 select{font:inherit;padding:10px;border-radius:8px;border:1px solid #cdd;background:#DCEFD2}
 label{display:block;margin-top:8px;font-weight:600}.yn{font-weight:400;display:inline-block;margin-right:12px}.yn input{width:auto}details summary{cursor:pointer;font-weight:600}.row>select{flex:0 0 38%}
 .pl{display:block;width:100%;text-align:left;margin:3px 0}.pl small{display:block;color:#62745D}#ttl{cursor:pointer}#so{width:100%;margin:6px 0}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:8px}.cal>div{padding:5px 0;border-radius:8px;background:#fff;min-height:46px}.cal>div.t{outline:2px solid #4D873B}
+.bar{position:sticky;bottom:0;background:#F2FAEF;padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid #cdd;margin-top:14px}.bar .m{font-size:12px;margin-top:6px}#bk{margin:6px 0}
