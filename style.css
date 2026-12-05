@@ -11,3 +11,4 @@ label{display:block;margin-top:8px;font-weight:600}.yn{font-weight:400;display:i
 .bar{position:sticky;bottom:0;background:#F2FAEF;padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid #cdd;margin-top:14px}.bar .m{font-size:12px;margin-top:6px}#bk{margin:6px 0}
 canvas{display:block;width:100%;max-width:100%;height:auto}input[type=range]{padding:0}
 #pvw{position:sticky;top:0;z-index:5;background:#fffef8;padding:4px 0;text-align:center}#cv{display:block;margin:0 auto;width:auto;height:auto;max-width:100%;max-height:38vh;border:1px solid #cdd;border-radius:10px}
+.lg{display:inline-flex;align-items:center;gap:4px;margin-left:6px}

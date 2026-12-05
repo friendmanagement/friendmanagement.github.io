@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),X=XlsxPopulate;
 const PF=PFM.map(x=>x[0]);
 const MF=["date","time","place","agenda","conversation","followup","due"];
 const PC=["id",...PF,"eligible","created_at","updated_at"],MC=["id","person_id","name","nickname",...MF,"done","created_at","updated_at"];
-const S={lang:localStorage.getItem("fm-lang")||"zh",people:[],meetings:[],settings:null,file:"",pw:"",dirty:false,last:"",sel:null,q:"",open:false};
+const S={lang:localStorage.getItem("fm-lang2")||"en",people:[],meetings:[],settings:null,file:"",pw:"",dirty:false,last:"",sel:null,q:"",open:false};
 const t=k=>L[S.lang][k],esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),id=()=>crypto.randomUUID(),now=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
 const bool=v=>v===true||/^(true|1|yes)$/i.test(String(v));
 async function load(buf,pw){
@@ -21,10 +21,10 @@ async function build(){
  const wb=await X.fromBlankAsync(),put=(n,c,r,first)=>{const ws=first?wb.sheet(0).name(n):wb.addSheet(n);ws.cell("A1").value([c]);if(r.length)ws.cell("A2").value(r.map(o=>c.map(k=>o[k]===undefined||o[k]===null?"":o[k])))};
  const by=Object.fromEntries(S.people.map(p=>[p.id,p]));
  put("People",PC,S.people,true);put("Meetings",MC,S.meetings.map(m=>({...m,name:by[m.person_id]?.name||"",nickname:by[m.person_id]?.nickname||""})));
- const st={...S.settings,app:"Friend Management",schema_version:"3",language:S.settings.language||"zh",exported_at:now()};
+ const st={...S.settings,app:"Friend Management",schema_version:"3",language:S.lang,exported_at:now()};
  put("Settings",["key","value"],Object.entries(st).map(([key,value])=>({key,value})));return{wb,stamp:st.exported_at};
 }
-const mk=()=>({people:[],meetings:[],settings:{language:"zh",created_at:now(),monthly_enabled:false,next_monthly:"",last_suggested_person_id:""}});
+const mk=()=>({people:[],meetings:[],settings:{language:"en",created_at:now(),monthly_enabled:false,next_monthly:"",last_suggested_person_id:""}});
 function setData(d,file,pw){Object.assign(S,{people:d.people,meetings:d.meetings,settings:d.settings,file,pw,dirty:false,sel:null,q:"",open:true});render()}
 function pickFile(){return new Promise(res=>{const i=document.createElement("input");i.type="file";i.onchange=()=>res(i.files[0]);i.click()})}
 async function openFile(){
@@ -107,7 +107,7 @@ function draw(){const c=S.card;["t","b","d","s"].forEach(k=>c[k]=$("#c-"+k).valu
  x.font="bold "+F(52);hd.forEach(l=>{x.fillText(l,M,y);y+=68});if(c.d){x.font=F(28);x.fillText(c.d,M,y+4);y+=50}y+=25;if(y+bd.length*58>Z-235)return msg(t("tooLong"));
  x.font=F(40);bd.forEach(l=>{x.fillText(l,M,y);y+=58});x.font=F(28);["Friend Management",APP_URL].forEach((s,i)=>x.fillText(s,Z-M-x.measureText(s).width,Z-187+i*42));if(c.s)x.fillText(c.s,M,Z-145);
  msg("");cv.toBlob(b=>{S.cf=b&&new File([b],`friend-card-${today()}.png`,{type:"image/png"})},"image/png")}
-$("#about").onclick=()=>alert(t("aboutT"));$("#lang").innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");$("#lang").onchange=e=>{S.lang=e.target.value;localStorage.setItem("fm-lang",S.lang);render()};
+$("#about").onclick=()=>alert(t("aboutT"));$("#lang").innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");$("#lang").onchange=e=>{S.lang=e.target.value;localStorage.setItem("fm-lang2",S.lang);render()};
 addEventListener("beforeunload",e=>{if(S.dirty){e.preventDefault();e.returnValue=""}});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");render();
 
